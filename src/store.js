@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
   autoUpdate: true,           // 새 버전 자동 확인·다운로드
 };
 let saveTimer = null;
+let existedBefore = false; // 이번 실행 전에 메모 파일이 있었는지 (새로 설치 vs 업데이트 구분)
 const listeners = [];
 
 const COLORS = ['yellow', 'green', 'pink', 'purple', 'blue', 'gray'];
@@ -27,6 +28,7 @@ function load(dir) {
   fs.mkdirSync(dir, { recursive: true });
   filePath = path.join(dir, 'memos.json');
   migrateLegacy(dir);
+  existedBefore = fs.existsSync(filePath);
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const parsed = JSON.parse(raw);
@@ -151,4 +153,9 @@ function removeMemo(id) {
   scheduleSave();
 }
 
-module.exports = { load, flush, onChange, getSettings, updateSettings, getMemos, getMemo, addMemo, importMemos, updateMemo, removeMemo, COLORS };
+// 마지막으로 '바뀐 점' 안내를 본 버전
+function getLastSeenVersion() { return data.lastSeenVersion || null; }
+function setLastSeenVersion(v) { data.lastSeenVersion = v; scheduleSave(); }
+function wasNewInstall() { return !existedBefore; }
+
+module.exports = { getLastSeenVersion, setLastSeenVersion, wasNewInstall, load, flush, onChange, getSettings, updateSettings, getMemos, getMemo, addMemo, importMemos, updateMemo, removeMemo, COLORS };

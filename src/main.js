@@ -9,6 +9,7 @@ const fs = require('fs');
 const backup = require('./backup');
 const store = require('./store');
 const updater = require('./updater');
+const changelog = require('./changelog');
 
 const ASSETS = path.join(__dirname, '..', 'assets');
 const DEFAULT_SIZE = { width: 260, height: 260 };
@@ -21,6 +22,7 @@ const memoWindows = new Map(); // memoId -> BrowserWindow
 let notifyWindows = [];        // 아래에서 위로 쌓이는 순서
 let listWindow = null;         // 메모 목록 창 (하나만)
 let settingsWindow = null;     // 설정 창 (하나만)
+let whatsNewWindow = null;     // 바뀐 점 안내창 (하나만)
 const miniWindows = new Map(); // memoId -> 바탕화면 미니 메모
 let tray = null;
 let schedulerTimer = null;
@@ -63,9 +65,12 @@ app.whenReady().then(() => {
       for (const w of [settingsWindow, listWindow]) if (w && !w.isDestroyed()) w.webContents.send('update:status', s);
       if (s.status !== lastUpdateStatus) { lastUpdateStatus = s.status; refreshTrayMenu(); }
     },
-    onDownloaded: (version) => showNotification({ id: null, color: 'yellow' }, { update: version }),
+    onDownloaded: (version) => showNotification({ id: null, color: 'yellow' }, { update: version, notes: updater.getState().notes }),
     beforeInstall: () => { isQuitting = true; store.flush(); },
   });
+
+  // 업데이트하고 처음 켰으면 바뀐 점을 한 번 보여줌
+  setTimeout(showWhatsNewOnce, 1200);
 });
 
 // 창을 다 닫아도 종료하지 않고 트레이에 상주 (리스너만 등록해두면 자동 종료 안 됨)
@@ -602,6 +607,7 @@ function showNotification(memo, opts = {}) {
     test: !!opts.test,
     dueAt: opts.dueAt || Date.now(),
     update: opts.update || null,
+    notes: opts.notes || [],
     mode: opts.update ? 'manual' : settings.notifyMode,
     duration: settings.notifySeconds * 1000,
     position: settings.notifyPosition,
@@ -611,6 +617,8 @@ function showNotification(memo, opts = {}) {
     query: { data: JSON.stringify(payload) },
   });
 
+  // 높이는 내용에 맞춰 알림 창이 알려줌 (notify:height). 그 전까지는 기본 크기
+  win._h = NOTIFY_SIZE.height;
   notifyWindows.push(win);
   layoutNotifications();
   win.once('ready-to-show', () => win.showInactive());
@@ -630,19 +638,21 @@ function layoutNotifications() {
     : screen.getPrimaryDisplay();
   const wa = display.workArea;
   const [v, h] = notifyPosition.split('-'); // top|bottom, left|right|center
-  const W = NOTIFY_SIZE.width, H = NOTIFY_SIZE.height;
+  const W = NOTIFY_SIZE.width;
 
   let x = wa.x + wa.width - W - NOTIFY_MARGIN;
   if (h === 'left') x = wa.x + NOTIFY_MARGIN;
   if (h === 'center') x = wa.x + Math.round((wa.width - W) / 2);
 
-  notifyWindows.forEach((w, i) => {
+  let step = 0;
+  notifyWindows.forEach((w) => {
     if (w.isDestroyed()) return;
-    const step = (H + NOTIFY_GAP) * i;
+    const H = w._h || NOTIFY_SIZE.height;
     const y = v === 'top'
       ? wa.y + NOTIFY_MARGIN + step
       : wa.y + wa.height - NOTIFY_MARGIN - H - step;
     w.setBounds({ x, y, width: W, height: H });
+    step += H + NOTIFY_GAP;
   });
 }
 
@@ -674,6 +684,65 @@ function openSettingsWindow() {
   settingsWindow.loadFile(path.join(__dirname, 'renderer', 'settings.html'));
   settingsWindow.once('ready-to-show', () => settingsWindow.show());
   settingsWindow.on('closed', () => { settingsWindow = null; });
+}
+
+// ---------- 바뀐 점 안내창 ----------
+// mode 'done': 업데이트하고 처음 켰을 때 (확인)
+// mode 'pending': 받아 둔 새 버전의 바뀐 점 (나중에 / 지금 재시작)
+function cmpVer(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+}
+
+function showWhatsNewOnce() {
+  const cur = app.getVersion();
+  const seen = store.getLastSeenVersion();
+  if (seen === cur) return;
+  store.setLastSeenVersion(cur);
+  // 새로 설치했으면 안 띄움. 기록이 없는데 메모 파일은 있었다 = 0.1.15 이하에서 업데이트
+  if (!seen && store.wasNewInstall()) return;
+  const entries = changelog
+    .filter((e) => cmpVer(e.version, cur) <= 0 && (seen ? cmpVer(e.version, seen) > 0 : e.version === cur))
+    .slice(0, 4);
+  if (!entries.length) return;
+  openWhatsNew({ mode: 'done', from: seen, version: cur, entries });
+}
+
+function openWhatsNew(payload) {
+  if (whatsNewWindow && !whatsNewWindow.isDestroyed()) whatsNewWindow.close();
+  const wa = screen.getPrimaryDisplay().workArea;
+  const W = 380, H = 300;
+  const win = new BrowserWindow({
+    width: W, height: H,
+    x: wa.x + Math.round((wa.width - W) / 2),
+    y: wa.y + Math.round((wa.height - H) / 2.4),
+    frame: false,
+    transparent: true,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    hasShadow: false,
+    title: '딩동메모 - 바뀐 점',
+    show: false,
+    icon: path.join(ASSETS, 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  whatsNewWindow = win;
+  win._payload = payload;
+  win.loadFile(path.join(__dirname, 'renderer', 'whatsnew.html'));
+  win.once('ready-to-show', () => { win.show(); win.focus(); });
+  win.on('closed', () => { if (whatsNewWindow === win) whatsNewWindow = null; });
+}
+
+function showPendingNotes() {
+  const u = updater.getState();
+  if (u.status !== 'ready') return;
+  openWhatsNew({ mode: 'pending', from: u.current, version: u.version, entries: [{ version: u.version, notes: u.notes || [] }] });
 }
 
 function testNotification() {
@@ -857,6 +926,23 @@ ipcMain.handle('app:open-url', (_e, url) => {
   return false;
 });
 ipcMain.handle('update:check', () => updater.check());
+ipcMain.handle('update:notes', () => showPendingNotes());
+ipcMain.handle('whatsnew:get', (e) => BrowserWindow.fromWebContents(e.sender)?._payload || null);
+ipcMain.on('whatsnew:height', (e, h) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win || win.isDestroyed()) return;
+  const wa = screen.getDisplayMatching(win.getBounds()).workArea;
+  const height = Math.min(wa.height - 40, Math.max(160, Math.ceil(h)));
+  const b = win.getBounds();
+  win.setBounds({ x: b.x, y: wa.y + Math.round((wa.height - height) / 2.4), width: b.width, height });
+});
+ipcMain.handle('whatsnew:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+ipcMain.on('notify:height', (e, h) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win || win.isDestroyed()) return;
+  win._h = Math.min(260, Math.max(NOTIFY_SIZE.height, Math.ceil(h)));
+  layoutNotifications();
+});
 ipcMain.handle('update:install', (e) => {
   const ok = updater.installNow();
   if (!ok) BrowserWindow.fromWebContents(e.sender)?.close?.();

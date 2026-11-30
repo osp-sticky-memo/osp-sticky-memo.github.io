@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>딩동메모 - 바뀐 점</title>
+  <link rel="stylesheet" href="whatsnew.css">
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="top">
+      <div class="badge"><svg viewBox="0 0 16 16"><path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 13.5a1.5 1.5 0 0 0 3 0"/></svg></div>
+      <div class="heads">
+        <div class="kicker" id="kicker">딩동메모 업데이트</div>
+        <h1 id="title"></h1>
+      </div>
+      <button class="x" id="btn-x" title="닫기"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="actions">
+      <button class="link" id="btn-all">전체 업데이트 내역</button>
+      <button class="btn" id="btn-later" hidden>나중에</button>
+      <button class="btn pri" id="btn-ok">확인</button>
+    </div>
+  </div>
+  <script src="whatsnew.js"></script>
+</body>
+</html>

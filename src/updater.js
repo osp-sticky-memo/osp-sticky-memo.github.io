@@ -19,7 +19,7 @@ let autoUpdater = null;
 let firstTimer = null;
 let intervalTimer = null;
 let hooks = {};
-let state = { status: 'idle', version: null, percent: 0, message: '', lastCheckAt: null };
+let state = { status: 'idle', version: null, notes: [], percent: 0, message: '', lastCheckAt: null };
 let announcedAt = 0; // 준비된 업데이트를 마지막으로 알린 시각
 
 // ---------- 기록 (문제 생겼을 때 %APPDATA%\딩동메모\update.log 확인용) ----------
@@ -57,11 +57,11 @@ function init(h) {
 
   autoUpdater.on('checking-for-update', () => setState({ status: 'checking', message: '' }));
   autoUpdater.on('update-not-available', (info) => { log(`latest ${info?.version}`); setState({ status: 'latest', version: null }); });
-  autoUpdater.on('update-available', (info) => { log(`available ${info.version}`); setState({ status: 'downloading', version: info.version, percent: 0 }); });
+  autoUpdater.on('update-available', (info) => { log(`available ${info.version}`); setState({ status: 'downloading', version: info.version, notes: toNotes(info.releaseNotes), percent: 0 }); });
   autoUpdater.on('download-progress', (p) => setState({ status: 'downloading', percent: Math.round(p.percent || 0) }));
   autoUpdater.on('update-downloaded', (info) => {
     log(`downloaded ${info.version}`);
-    setState({ status: 'ready', version: info.version, percent: 100 });
+    setState({ status: 'ready', version: info.version, notes: toNotes(info.releaseNotes), percent: 100 });
     announce();
   });
   autoUpdater.on('error', (err) => {
@@ -76,6 +76,22 @@ function init(h) {
 function announce() {
   announcedAt = Date.now();
   hooks.onDownloaded?.(state.version);
+}
+
+// 릴리스의 바뀐 점 → 한 줄씩 배열로
+// latest.yml의 releaseNotes(문자열 "- 한 줄" 목록)가 기본. 없으면 GitHub 릴리스 본문(HTML)이나
+// 여러 버전 묶음([{version, note}])으로 올 수도 있어서 태그를 걷어내고 줄 단위로 나눔
+function toNotes(raw) {
+  if (!raw) return [];
+  const text = Array.isArray(raw) ? raw.map((r) => r?.note || '').join('\n') : String(raw);
+  return text
+    .replace(/<\/(li|p|h\d)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*[-*•]\s+/, '').trim())
+    .filter((l) => l && !/^(SHA-256|다운로드 안내|딩동메모 \d)/.test(l))
+    .slice(0, 10);
 }
 
 function friendlyError(err) {

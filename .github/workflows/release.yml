@@ -54,6 +54,8 @@ jobs:
           cat > notes.md <<EOF
           딩동메모 $VERSION (Windows 10/11 64비트, 약 ${SIZE}MB)
 
+          $(cat build/release-notes.md)
+
           다운로드 안내: https://osp-sticky-memo.github.io/
 
           SHA-256: \`$SHA\`

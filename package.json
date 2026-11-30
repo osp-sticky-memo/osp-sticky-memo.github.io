@@ -1,13 +1,13 @@
 {
   "name": "dingdong-memo",
   "productName": "딩동메모",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "시간을 정해두면 딩동 알림이 오는 스티커형 메모",
   "author": "오상플레이",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win --publish never"
+    "dist": "node scripts/release-notes.js && electron-builder --win --publish never"
   },
   "devDependencies": {
     "electron": "^45.2.3",
@@ -55,6 +55,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "딩동메모"
+    },
+    "releaseInfo": {
+      "releaseNotesFile": "build/release-notes.md"
     }
   },
   "repository": {

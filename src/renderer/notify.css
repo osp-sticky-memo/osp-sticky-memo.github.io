@@ -85,3 +85,25 @@ html, body { background: transparent; overflow: hidden; user-select: none; }
   width: 100%;
   transform-origin: left;
 }
+
+/* 업데이트 알림 + 바뀐 점 */
+.side[hidden] { display: none; }
+.has-notes .body { padding: 10px 12px 12px 12px; display: flex; flex-direction: column; }
+.has-notes .head .x { margin-left: auto; margin-right: -4px; width: 20px; height: 20px; }
+.utitle { margin-top: 6px; font-size: 14.5px; font-weight: 700; color: #111; }
+.unotes { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; color: #333; }
+.unotes li {
+  position: relative; padding-left: 12px; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.unotes li::before {
+  content: ""; position: absolute; left: 2px; top: 7px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+}
+.uactions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.uactions .snooze, .uactions .ok { padding: 5px 12px; font-size: 12.5px; }
+.ulink {
+  margin-right: auto; padding: 0; border: 0; background: transparent;
+  color: #2a6fdb; font-size: 12px; text-decoration: underline; cursor: pointer;
+}
+.ulink:hover { color: #1b55b0; }

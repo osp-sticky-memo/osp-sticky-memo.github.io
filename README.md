@@ -21,7 +21,7 @@ npm run dist
 
 ## 배포 (새 버전 올리기)
 
-1. `package.json`의 `version`을 올려요 (예: `0.1.1`).
+1. `package.json`의 `version`을 올리고, `src/changelog.js` 맨 위에 그 버전의 바뀐 점(짧게 2~3줄)을 적어요. 없으면 빌드가 멈춰요.
 2. 같은 버전으로 태그를 달아 push해요.
    ```bash
    git tag v0.1.1 && git push origin v0.1.1
@@ -40,6 +40,9 @@ npm run dist
 - 설정 창에서 자동으로 받기를 끄거나, 직접 확인할 수 있어요. 트레이 메뉴에도 `업데이트 확인`과 `재시작해서 업데이트`가 있어요.
 - 릴리스에는 설치 파일과 함께 `latest.yml`, `.exe.blockmap`이 꼭 올라가야 해요. `Release` 워크플로가 같이 올려요.
 - 개발 중(`npm start`)에는 업데이트를 확인하지 않아요.
+- **바뀐 점**: `src/changelog.js`가 원본이에요. 빌드 때 `scripts/release-notes.js`가 이번 버전 내용을 `build/release-notes.md`로 써서 `latest.yml`(releaseNotes)과 릴리스 본문에 넣어요.
+  - 업데이트 알림: 받아 둔 새 버전의 바뀐 점 앞 3줄 + `전체 보기`(안내창에서 전체 목록, 설정의 `바뀐 점 보기`도 같음)
+  - 업데이트하고 처음 켜면 바뀐 점 안내창이 한 번 떠요 (`lastSeenVersion`으로 기억, 새로 설치했을 땐 안 뜸). 여러 버전을 건너뛰었으면 그 사이 버전 것도 같이 (최대 4개)
 
 ## 다운로드 페이지
 

@@ -51,6 +51,7 @@ function renderUpdate(u) {
   btn.disabled = false;
   btn.textContent = '업데이트 확인';
   $('#up-bar').hidden = true;
+  $('#up-notes').hidden = !(u.status === 'ready' && u.notes && u.notes.length);
   switch (u.status) {
     case 'dev': st.textContent = '개발 모드에서는 업데이트를 확인하지 않아요.'; btn.disabled = true; break;
     case 'checking': st.textContent = '새 버전을 확인하는 중…'; btn.disabled = true; break;
@@ -84,6 +85,7 @@ $('#btn-update').onclick = async () => {
   if ($('#btn-update').dataset.status === 'ready') window.api.installUpdate();
   else renderUpdate(await window.api.checkUpdate());
 };
+$('#up-notes').onclick = () => window.api.showUpdateNotes();
 window.api.onUpdateStatus(renderUpdate);
 window.api.getUpdateState().then(renderUpdate);
 $('#auto-update').addEventListener('change', (e) => save({ autoUpdate: e.target.checked }));

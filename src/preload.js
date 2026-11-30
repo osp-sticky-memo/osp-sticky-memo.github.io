@@ -59,9 +59,16 @@ contextBridge.exposeInMainWorld('api', {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onUpdateStatus: (cb) => ipcRenderer.on('update:status', (_e, s) => cb(s)),
+  showUpdateNotes: () => ipcRenderer.invoke('update:notes'),
+
+  // 바뀐 점 안내창
+  getWhatsNew: () => ipcRenderer.invoke('whatsnew:get'),
+  whatsNewHeight: (h) => ipcRenderer.send('whatsnew:height', h),
+  closeWhatsNew: () => ipcRenderer.invoke('whatsnew:close'),
 
   // 알림 팝업
   openFromNotify: (memoId) => ipcRenderer.invoke('notify:open', memoId),
   snooze: (memoId) => ipcRenderer.invoke('notify:snooze', memoId),
   closeNotify: () => ipcRenderer.invoke('notify:close'),
+  notifyHeight: (h) => ipcRenderer.send('notify:height', h),
 });
