@@ -230,6 +230,7 @@ const hl = $('#hl');
 let matches = [];   // [{ start, end }]
 let cur = -1;
 let links = [];     // [{ start, end, url }]
+let checks = [];    // [{ start, lineEnd, done }] 체크 항목 줄 (start = ☐/☑ 글자 위치)
 
 function openFind() {
   // 본문에서 고른 글자가 있으면 그걸로 찾기
@@ -285,25 +286,35 @@ function updateCount() {
   $('#find-prev').disabled = $('#find-next').disabled = matches.length < 2;
 }
 
-// textarea 뒤에 같은 글자를 투명하게 깔고, 링크 밑줄과 찾은 부분 형광펜만 그리기
+// 입력칸(textarea)은 글자를 투명하게 두고, 같은 자리에 깔린 이 층이 실제로 보이는 글자를 그림
+// → 체크 상자, 완료 줄 긋기, 링크 밑줄, 찾은 곳 형광펜을 글자 위치 그대로 표시할 수 있음
 function paintHighlights() {
   const text = editor.value;
   links = findLinks(text);
+  checks = findChecks(text);
   hl.textContent = '';
-  if (!matches.length && !links.length) return;
-  // 링크·찾은 곳의 시작/끝마다 잘라서 조각마다 표시
+  // 링크·찾은 곳·체크 상자·완료 줄의 시작/끝마다 잘라서 조각마다 표시
+  const ranges = [...links, ...matches];
+  for (const c of checks) {
+    ranges.push({ start: c.start, end: c.start + 1 });
+    if (c.done) ranges.push({ start: c.start + 1, end: c.lineEnd });
+  }
   const cuts = new Set([0, text.length]);
-  for (const r of [...links, ...matches]) { cuts.add(r.start); cuts.add(r.end); }
+  for (const r of ranges) { cuts.add(r.start); cuts.add(r.end); }
   const pts = [...cuts].sort((a, b) => a - b);
   for (let k = 0; k < pts.length - 1; k++) {
     const a = pts[k], b = pts[k + 1];
     const piece = text.slice(a, b);
     const li = links.findIndex((r) => r.start <= a && b <= r.end);
     const mi = matches.findIndex((r) => r.start <= a && b <= r.end);
-    if (li < 0 && mi < 0) { hl.append(piece); continue; }
+    const ci = checks.findIndex((c) => c.start === a && b === c.start + 1);
+    const di = checks.findIndex((c) => c.done && c.start + 1 <= a && b <= c.lineEnd);
+    if (li < 0 && mi < 0 && ci < 0 && di < 0) { hl.append(piece); continue; }
     const el = document.createElement(mi >= 0 ? 'mark' : 'span');
     if (mi === cur && mi >= 0) el.classList.add('cur');
     if (li >= 0) { el.classList.add('lk'); el.dataset.l = li; }
+    if (di >= 0) el.classList.add('done');
+    if (ci >= 0) { el.classList.add('cb'); el.dataset.c = ci; if (checks[ci].done) el.classList.add('on'); }
     el.textContent = piece;
     hl.appendChild(el);
   }
@@ -417,3 +428,130 @@ editor.addEventListener('blur', () => setTimeout(updateLinkChip, 150));
 linkChip.addEventListener('mousedown', (e) => e.preventDefault()); // 눌러도 본문 포커스 유지
 linkChip.addEventListener('click', () => openLink(chipLink));
 
+
+// ---------- 체크리스트 ----------
+// 줄 맨 앞의 '☐ '(할 일) / '☑ '(완료)가 체크 항목. 글자로 저장돼서 찾기·내보내기에도 그대로 남음
+const BOX = '\u2610';   // ☐
+const DONE = '\u2611';  // ☑
+const CHECK_RE = /^([ \t]*)([\u2610\u2611]) /;
+
+function findChecks(text) {
+  const out = [];
+  let pos = 0;
+  for (const line of text.split('\n')) {
+    const m = CHECK_RE.exec(line);
+    if (m) out.push({ start: pos + m[1].length, lineEnd: pos + line.length, done: m[2] === DONE });
+    pos += line.length + 1;
+  }
+  return out;
+}
+
+function lineAt(pos) {
+  const v = editor.value;
+  const start = v.lastIndexOf('\n', pos - 1) + 1;
+  let end = v.indexOf('\n', pos);
+  if (end < 0) end = v.length;
+  return { start, end, text: v.slice(start, end) };
+}
+
+// 입력칸 글자 바꾸기 (Ctrl+Z로 되돌릴 수 있게 execCommand 사용)
+function replaceRange(start, end, str, caretAfter) {
+  const keep = [editor.selectionStart, editor.selectionEnd];
+  editor.focus();
+  editor.setSelectionRange(start, end);
+  // 빈 글자로 바꾸는 건 삭제로 (insertText ''는 커서가 엉뚱한 곳으로 감)
+  if (str) document.execCommand('insertText', false, str);
+  else if (end > start) document.execCommand('delete');
+  if (caretAfter === 'keep') {
+    const d = str.length - (end - start);
+    const fix = (p) => (p >= end ? p + d : p);
+    editor.setSelectionRange(fix(keep[0]), fix(keep[1]));
+  }
+}
+
+function toggleCheck(i) {
+  const c = checks[i];
+  if (!c) return;
+  replaceRange(c.start, c.start + 1, c.done ? BOX : DONE, 'keep');
+}
+
+// 고른 줄들을 체크 항목 ↔ 일반 줄로 (메모 위 체크 버튼, Ctrl+Shift+C)
+function toggleChecklistLines() {
+  const v = editor.value;
+  const from = lineAt(editor.selectionStart).start;
+  const to = lineAt(editor.selectionEnd).end;
+  const lines = v.slice(from, to).split('\n');
+  const allChecks = lines.every((l) => CHECK_RE.test(l) || !l.trim());
+  const out = lines.map((l) => {
+    if (allChecks) return l.replace(CHECK_RE, '$1');
+    if (CHECK_RE.test(l) || (!l.trim() && lines.length > 1)) return l;
+    return l.replace(/^([ \t]*)/, `$1${BOX} `);
+  }).join('\n');
+  replaceRange(from, to, out);
+  // 한 줄이면 커서를 줄 끝으로
+  if (lines.length === 1) { const e = lineAt(from).end; editor.setSelectionRange(e, e); }
+}
+
+editor.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return; // 한글 조합 중에는 건드리지 않음
+  const s = editor.selectionStart;
+  if (s !== editor.selectionEnd) return;
+  const line = lineAt(s);
+  const m = CHECK_RE.exec(line.text);
+
+  // 체크 항목에서 Enter → 아래에 새 체크 항목, 빈 항목에서 Enter → 체크 끝내기
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && m) {
+    const prefixEnd = line.start + m[0].length;
+    if (s < prefixEnd) return;
+    e.preventDefault();
+    if (!line.text.slice(m[0].length).trim()) replaceRange(line.start, line.end, m[1]);
+    else replaceRange(s, s, `\n${m[1]}${BOX} `);
+    return;
+  }
+  // 체크 상자 바로 뒤에서 Backspace → 체크 항목을 일반 줄로
+  if (e.key === 'Backspace' && m && s === line.start + m[0].length) {
+    e.preventDefault();
+    replaceRange(line.start + m[1].length, s, '');
+    return;
+  }
+  // Ctrl+Enter → 지금 줄의 체크 켜기/끄기
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && m) {
+    e.preventDefault();
+    toggleCheck(checks.findIndex((c) => c.start === line.start + m[1].length));
+  }
+});
+
+// 줄 맨 앞에 '[] ' 또는 '[ ] '를 치면 체크 항목으로
+editor.addEventListener('input', (e) => {
+  if (e.inputType !== 'insertText' || e.data !== ' ') return;
+  const s = editor.selectionStart;
+  const line = lineAt(s);
+  const before = line.text.slice(0, s - line.start);
+  const m = /^([ \t]*)\[ ?\] $/.exec(before);
+  if (m) replaceRange(line.start + m[1].length, s, `${BOX} `);
+});
+
+// 체크 상자 클릭 → 체크/해제 (뒤에 깔린 상자 위치로 판단)
+function checkAt(x, y) {
+  for (const el of hl.querySelectorAll('.cb')) {
+    const r = el.getBoundingClientRect();
+    if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top && y <= r.bottom) return Number(el.dataset.c);
+  }
+  return -1;
+}
+editor.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  const i = checkAt(e.clientX, e.clientY);
+  if (i < 0) return;
+  e.preventDefault();
+  toggleCheck(i);
+});
+editor.addEventListener('mousemove', (e) => { editor.classList.toggle('over-check', checkAt(e.clientX, e.clientY) >= 0); });
+
+$('#btn-check').onclick = () => toggleChecklistLines();
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c' && document.activeElement === editor) {
+    e.preventDefault();
+    toggleChecklistLines();
+  }
+});

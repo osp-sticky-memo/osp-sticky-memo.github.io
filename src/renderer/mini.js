@@ -17,6 +17,9 @@ function render(d) {
   titleEl.textContent = d.title;
   titleEl.classList.toggle('empty', d.title === '빈 메모');
   $('#bell').hidden = !d.alarm;
+  const mc = $('#mchk');
+  mc.hidden = !d.checks;
+  if (d.checks) { mc.textContent = `${d.checks.done}/${d.checks.total}`; mc.classList.toggle('all', d.checks.done === d.checks.total); }
   document.title = d.title;
   // 사용자가 길이를 정하지 않았으면 제목 길이에 맞춤 (긴 제목은 … 처리)
   if (!d.fixedWidth) requestAnimationFrame(() => window.api.resizeMini(id, naturalWidth()));

@@ -204,6 +204,16 @@ function openListWindow() {
 }
 
 // 목록 창에 보낼 요약 (본문 전체 대신 미리보기만)
+// 체크 항목 수 (줄 맨 앞 '☐ ' / '☑ ')
+function checkCount(content) {
+  let total = 0, done = 0;
+  for (const line of String(content || '').split('\n')) {
+    const m = /^[ \t]*([\u2610\u2611]) /.exec(line);
+    if (m) { total++; if (m[1] === '\u2611') done++; }
+  }
+  return total ? { done, total } : null;
+}
+
 function listSummary() {
   return store.getMemos().map((m) => ({
     id: m.id,
@@ -217,6 +227,7 @@ function listSummary() {
     pinned: !!m.pinned,
     alwaysOnTop: !!m.alwaysOnTop,
     mini: !!m.mini,
+    checks: checkCount(m.content),
     open: memoWindows.has(m.id),
   }));
 }
@@ -326,6 +337,7 @@ function miniData(m) {
     title: (m.title || '').trim() || (m.content || '').split('\n').map((x) => x.trim()).find(Boolean) || '빈 메모',
     color: m.color || 'yellow',
     alarm: !!(m.snoozeAt || (m.alarm && !m.alarm.done)),
+    checks: checkCount(m.content),
   };
 }
 

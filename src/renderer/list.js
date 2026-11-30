@@ -188,6 +188,14 @@ function buildItem(m, q) {
     a.append(at ? fmtWhen(at) + rep : '알림 완료');
     meta.appendChild(a);
   }
+  if (m.checks) {
+    const c = document.createElement('span');
+    c.className = 'checks' + (m.checks.done === m.checks.total ? ' all' : '');
+    c.innerHTML = '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.3 8.2l1.9 1.9 3.6-3.8"/></svg>';
+    c.append(`${m.checks.done}/${m.checks.total}`);
+    c.title = `체크 항목 ${m.checks.total}개 중 ${m.checks.done}개 완료`;
+    meta.appendChild(c);
+  }
   const u = document.createElement('span');
   u.textContent = `수정 ${fmtWhen(m.updatedAt)}`;
   meta.appendChild(u);

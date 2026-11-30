@@ -60,24 +60,28 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
   border: 0; outline: 0; resize: none;
   padding: 6px 14px 12px;
   background: transparent;
-  color: var(--ink);
+  color: transparent;          /* 보이는 글자는 뒤의 .hl 층이 그림 */
+  caret-color: var(--ink);
   font: 15px/1.6 var(--font);
 }
+#editor::selection { background: rgba(42, 111, 219, .22); color: transparent; }
+#editor.over-check { cursor: pointer; }
 #editor::placeholder { color: var(--ink); opacity: .35; }
 #editor::-webkit-scrollbar { width: 8px; }
 #editor::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, .15); border-radius: 4px; }
 
-/* 찾은 곳 표시: 글자는 투명, 같은 위치에 형광펜만 그려서 textarea 뒤에 깔기 */
+/* 보이는 글자 층: 입력칸과 같은 글꼴·여백으로 바로 뒤에 깔림 (체크 상자, 링크, 찾은 곳 표시) */
 .hl {
   position: absolute; inset: 0;
   padding: 6px 14px 12px;
   font: 15px/1.6 var(--font);
   white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
-  color: transparent;
+  color: var(--ink);
   overflow: hidden;
   pointer-events: none;
 }
 .hl .lk {
+  color: #1f5fc6;
   text-decoration: underline;
   text-decoration-color: #2a6fdb;
   text-decoration-thickness: 1.5px;
@@ -99,7 +103,24 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 .link-chip[hidden] { display: none; }
 .link-chip svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .link-chip span { overflow: hidden; text-overflow: ellipsis; }
-.hl mark { color: transparent; background: rgba(255, 196, 0, .45); border-radius: 3px; }
+.hl .cb { position: relative; color: transparent; }
+.hl .cb::before {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px;
+  border: 1.6px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .6);
+  box-sizing: border-box;
+}
+.hl .cb.on::before { border-color: #ff6a3d; background: #ff6a3d; }
+.hl .cb.on::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 3.5px; height: 7px; margin: -5px 0 0 -2.5px;
+  border: solid #fff; border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.hl .done { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink) 55%, transparent); opacity: .5; }
+.hl mark { color: inherit; background: rgba(255, 196, 0, .45); border-radius: 3px; }
 .hl mark.cur { background: rgba(255, 106, 61, .55); box-shadow: 0 0 0 1px rgba(255, 106, 61, .7); }
 
 /* 찾기 막대 */
