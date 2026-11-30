@@ -481,7 +481,8 @@ function toggleChecklistLines() {
   const from = lineAt(editor.selectionStart).start;
   const to = lineAt(editor.selectionEnd).end;
   const lines = v.slice(from, to).split('\n');
-  const allChecks = lines.every((l) => CHECK_RE.test(l) || !l.trim());
+  // 고른 줄이 전부 체크 항목(빈 줄 제외)일 때만 끄기. 빈 줄 하나면 체크 상자부터 넣고 이어서 쓰기
+  const allChecks = lines.some((l) => CHECK_RE.test(l)) && lines.every((l) => CHECK_RE.test(l) || !l.trim());
   const out = lines.map((l) => {
     if (allChecks) return l.replace(CHECK_RE, '$1');
     if (CHECK_RE.test(l) || (!l.trim() && lines.length > 1)) return l;
